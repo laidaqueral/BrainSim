@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>BrainSim quick viewer</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: #111; font-family: sans-serif; }
+    #ui { position: absolute; top: 10px; left: 10px; color: #fff; font-size: 14px; line-height: 1.6; }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="ui">
+    Cortex opacity
+    <input id="opacity" type="range" min="0.1" max="1" step="0.05" value="0.6" /><br />
+    <label><input id="wire" type="checkbox" /> Wireframe</label>
+    <label><input id="bnd" type="checkbox" checked /> Boundary vertices</label>
+    <label><input id="tum" type="checkbox" checked /> Tumour</label>
+    <div id="info"></div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+
+    const DATA = '/app/public/data/';   // server is started at the repository root
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x111111);
+    const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 2000);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(innerWidth, innerHeight);
+    document.body.appendChild(renderer.domElement);
+    const controls = new OrbitControls(camera, renderer.domElement);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+    const light = new THREE.DirectionalLight(0xffffff, 2);
+    light.position.set(100, 200, 150);
+    scene.add(light);
+
+    const loader = new OBJLoader();
+    function loadMesh(url, material) {
+      return new Promise((resolve, reject) => {
+        loader.load(url, (obj) => {
+          obj.traverse((c) => {
+            if (c.isMesh) { c.geometry.computeVertexNormals(); c.material = material; }
+          });
+          scene.add(obj);
+          resolve(obj);
+        }, undefined, reject);
+      });
+    }
+
+    const cortexMat = new THREE.MeshStandardMaterial({
+      color: 0xe8b4a8, roughness: 0.6, side: THREE.DoubleSide,
+      transparent: true, opacity: 0.6, depthWrite: false,
+    });
+    const tumourMat = new THREE.MeshStandardMaterial({ color: 0xcc2222, roughness: 0.4 });
+    const info = document.getElementById('info');
+
+    try {
+      const cortex = await loadMesh(DATA + 'cortex_patch.obj', cortexMat);
+      const tumour = await loadMesh(DATA + 'tumor.obj', tumourMat);
+
+      // Boundary vertices as blue points (these will be pinned by the physics)
+      const bj = await (await fetch(DATA + 'patch_boundary.json')).json();
+      const pg = new THREE.BufferGeometry();
+      pg.setAttribute('position', new THREE.Float32BufferAttribute(bj.boundary_positions, 3));
+      const points = new THREE.Points(pg, new THREE.PointsMaterial({ color: 0x44aaff, size: 1.5 }));
+      scene.add(points);
+
+      // Bounding box + centroid
+      const box = new THREE.Box3().setFromObject(cortex);
+      const centre = box.getCenter(new THREE.Vector3());
+      const size = box.getSize(new THREE.Vector3());
+      scene.add(new THREE.Box3Helper(box, 0x4488ff));
+      info.textContent = `Patch size (mm): ${size.x.toFixed(0)} x ${size.y.toFixed(0)} x ${size.z.toFixed(0)}` +
+                         ` | boundary vertices: ${bj.boundary_vertices.length}`;
+
+      controls.target.copy(centre);
+      camera.position.copy(centre).add(new THREE.Vector3(0, 0, size.length() * 1.5));
+      controls.update();
+
+      document.getElementById('opacity').oninput = (e) => { cortexMat.opacity = parseFloat(e.target.value); };
+      document.getElementById('wire').onchange = (e) => { cortexMat.wireframe = e.target.checked; };
+      document.getElementById('bnd').onchange = (e) => { points.visible = e.target.checked; };
+      document.getElementById('tum').onchange = (e) => { tumour.visible = e.target.checked; };
+    } catch (e) {
+      info.textContent = 'Error loading files: ' + e + ' (did you run make_patch.py and start the server at the repo root?)';
+      console.error(e);
+    }
+
+    addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+    renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+  </script>
+</body>
+</html>
