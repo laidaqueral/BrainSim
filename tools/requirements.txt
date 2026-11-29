@@ -1,0 +1,6 @@
+nilearn
+nibabel
+trimesh
+numpy
+scipy
+networkx
