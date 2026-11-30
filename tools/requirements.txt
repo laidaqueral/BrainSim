@@ -3,4 +3,3 @@ nibabel
 trimesh
 numpy
 scipy
-networkx
