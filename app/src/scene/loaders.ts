@@ -1,0 +1,19 @@
+import * as THREE from 'three'
+import { PLYLoader } from 'three/addons/loaders/PLYLoader.js'
+import { OBJLoader } from 'three/addons/loaders/OBJLoader.js'
+
+export async function loadPLY(url: string, material: THREE.Material) {
+    const geometry = await new PLYLoader().loadAsync(url);
+    geometry.computeVertexNormals();
+    
+    return new THREE.Mesh(geometry, material);
+}
+
+export async function loadOBJ(url: string, material: THREE.Material) {
+    const group = await new OBJLoader().loadAsync(url);
+    for (const child of group.children) {
+        (child as THREE.Mesh).material = material;
+    }
+    
+    return group;
+}
