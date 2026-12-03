@@ -1,1 +1,17 @@
 import './style.css'
+import * as THREE from 'three'
+import { createScene } from './scene/setup.ts';
+import { loadPLY, loadOBJ } from './scene/loaders.ts';
+
+const { scene, camera, controls, start } = createScene();
+
+const brain = await loadPLY('data/ernie/1002_gray_matter.ply', new THREE.MeshStandardMaterial({ color: 0xe8b4a8, transparent : true, opacity: 0.4 }));
+const tumor = await loadOBJ('data/tumor.obj', new THREE.MeshStandardMaterial({ color: 0xcc2222 }));
+
+scene.add(brain, tumor);
+
+const brainMiddle = new THREE.Box3().setFromObject(brain).getCenter(new THREE.Vector3());
+controls.target.copy(brainMiddle);
+camera.position.set(brainMiddle.x, brainMiddle. y, brainMiddle. z + 400);
+
+start()
