@@ -3,9 +3,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 
 export function createScene() {
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera( 75, window.innerWidth / window.innerHeight, 0.1,  1000 );
+    const camera = new THREE.PerspectiveCamera( 35, window.innerWidth / window.innerHeight, 0.1,  1000 );
 
-    const renderer = new THREE.WebGLRenderer();
+    const renderer = new THREE.WebGLRenderer( {antialias: true} );
     renderer.setSize( window.innerWidth, innerHeight );
     document.body.appendChild( renderer.domElement );
 

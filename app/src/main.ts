@@ -5,8 +5,8 @@ import { loadPLY, loadOBJ } from './scene/loaders.ts';
 
 const { scene, camera, controls, start } = createScene();
 
-const brain = await loadPLY('data/ernie/1002_gray_matter.ply', new THREE.MeshStandardMaterial({ color: 0xe8b4a8, transparent : true, opacity: 0.4 }));
-const tumor = await loadOBJ('data/tumor.obj', new THREE.MeshStandardMaterial({ color: 0xcc2222 }));
+const brain = await loadPLY('/data/ernie/1002_gray_matter.ply', new THREE.MeshStandardMaterial({ color: 0xe8b4a8, side : THREE.DoubleSide }));
+const tumor = await loadOBJ('/data/tumor.obj', new THREE.MeshStandardMaterial({ color: 0xcc2222, transparent : true, opacity: 0.8, depthTest : false }));
 
 scene.add(brain, tumor);
 
