@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js'
 import GUI from 'three/addons/libs/lil-gui.module.min.js'
+import { MeshBVH } from 'three-mesh-bvh'
 import { PBDSolver } from './sim/pbd'
 import { Dragger } from './sim/drag'
 
@@ -21,7 +22,6 @@ scene.add(light)
 const dragger = new Dragger(camera, renderer.domElement, controls)
 const stats = document.getElementById('stats')!
 
-const tissue = new THREE.MeshStandardMaterial({ color: 0xd9a3a0, roughness: 0.7, side: THREE.DoubleSide })
 const pinMaterial = new THREE.PointsMaterial({ color: 0x44aaff, size: 4, sizeAttenuation: false })
 
 let solver: PBDSolver
@@ -29,6 +29,11 @@ let mesh: THREE.Mesh
 let pins: THREE.Points
 let tumour: THREE.Object3D | null = null
 let meshIndex: number[] = []
+let patchBvh: MeshBVH | null = null
+let tumourBvhs: MeshBVH[] = []
+let distanceLegend: HTMLDivElement
+const closestPoint = new THREE.Vector3()
+const queryPoint = new THREE.Vector3()
 
 const params = {
   scene: 'cortex patch',
@@ -41,20 +46,27 @@ const params = {
   grabRadius: 6,
   wireframe: false,
   showPins: true,
+  showDistance: true,
   reset: () => solver.reset(),
 }
 
 function setup(next: PBDSolver, view: { target: THREE.Vector3; from: THREE.Vector3 }) {
   if (mesh) {
     scene.remove(mesh, pins)
+    patchBvh = null
     mesh.geometry.dispose()
+    if (mesh.material instanceof THREE.Material) mesh.material.dispose()
   }
   solver = next
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.BufferAttribute(solver.pos, 3))
   geometry.setIndex(meshIndex)
+  patchBvh = new MeshBVH(geometry)
   geometry.computeVertexNormals()
-  mesh = new THREE.Mesh(geometry, tissue)
+  geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(solver.count * 3), 3))
+  const baseColours = geometry.getAttribute('color')
+  for (let i = 0; i < baseColours.count; i++) baseColours.setXYZ(i, 0.85, 0.64, 0.62)
+  mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.7, side: THREE.DoubleSide }))
 
   const pinGeometry = new THREE.BufferGeometry()
   pinGeometry.setAttribute('position', geometry.getAttribute('position'))
@@ -62,6 +74,7 @@ function setup(next: PBDSolver, view: { target: THREE.Vector3; from: THREE.Vecto
   pins = new THREE.Points(pinGeometry, pinMaterial)
   pins.visible = params.showPins
   scene.add(mesh, pins)
+  updateDistanceVisibility()
 
   controls.target.copy(view.target)
   camera.position.copy(view.from)
@@ -93,6 +106,8 @@ function makeCloth() {
   params.substeps = 40
   setup(cloth, { target: new THREE.Vector3(0, -40, 40), from: new THREE.Vector3(150, 0, 220) })
   if (tumour) tumour.visible = false
+  tumourBvhs = []
+  updateDistanceVisibility()
 }
 
 async function makePatch() {
@@ -114,11 +129,45 @@ async function makePatch() {
   if (!tumour) {
     tumour = await new OBJLoader().loadAsync('/data/tumor.obj')
     tumour.traverse((o) => {
-      if (o instanceof THREE.Mesh) o.material = new THREE.MeshStandardMaterial({ color: 0x8a2be2 })
+      if (o instanceof THREE.Mesh) {
+        o.material = new THREE.MeshStandardMaterial({ color: 0x8a2be2 })
+        tumourBvhs.push(new MeshBVH(o.geometry))
+      }
     })
     scene.add(tumour)
   }
+  if (tumourBvhs.length === 0) tumour.traverse((o) => { if (o instanceof THREE.Mesh) tumourBvhs.push(new MeshBVH(o.geometry)) })
   tumour.visible = true
+  updateDistanceVisibility()
+}
+
+function updateDistanceVisibility() {
+  distanceLegend.style.display = params.showDistance && !!tumour && tumour.visible ? 'block' : 'none'
+  const colours = mesh?.geometry.getAttribute('color')
+  if (colours) colours.needsUpdate = true
+}
+
+function updateDistanceColours() {
+  if (!patchBvh || !mesh) return
+  // The patch tree is built once, then refitted against the deformed vertex buffer each frame.
+  patchBvh.refit()
+  if (!params.showDistance || tumourBvhs.length === 0) return
+  const positions = mesh.geometry.getAttribute('position')
+  const colours = mesh.geometry.getAttribute('color')
+  for (let i = 0; i < positions.count; i++) {
+    queryPoint.fromBufferAttribute(positions, i)
+    let distance = Infinity
+    for (const bvh of tumourBvhs) {
+      const hit = bvh.closestPointToPoint(queryPoint, { point: closestPoint, distance: Infinity, faceIndex: -1 })
+      if (hit && hit.distance < distance) distance = hit.distance
+    }
+    // Red below 6 mm, yellow at 10 mm, and green from 16 mm onward.
+    const t = distance <= 10 ? THREE.MathUtils.smoothstep(distance, 6, 10) : THREE.MathUtils.smoothstep(distance, 10, 16)
+    const r = distance <= 10 ? 0.9 : 0.9 * (1 - t)
+    const g = distance <= 10 ? 0.9 * t : 0.9
+    colours.setXYZ(i, r, g, 0.04)
+  }
+  colours.needsUpdate = true
 }
 
 function applyParams() {
@@ -128,8 +177,9 @@ function applyParams() {
   solver.tetherCompliance = params.tetherStiffness > 0 ? 10 ** -params.tetherStiffness : 0
   solver.damping = params.damping
   dragger.radius = params.grabRadius
-  tissue.wireframe = params.wireframe
+  if (mesh?.material instanceof THREE.MeshStandardMaterial) mesh.material.wireframe = params.wireframe
   if (pins) pins.visible = params.showPins
+  updateDistanceVisibility()
   gui.controllersRecursive().forEach((c) => c.updateDisplay())
 }
 
@@ -147,6 +197,19 @@ sim.add(params, 'grabRadius', 0, 15, 0.5).name('grab radius (mm)').onChange(appl
 const view = gui.addFolder('view')
 view.add(params, 'wireframe').onChange(applyParams)
 view.add(params, 'showPins').name('pinned border').onChange(applyParams)
+view.add(params, 'showDistance').name('tumour distance').onChange(() => {
+  if (!params.showDistance) {
+    const colours = mesh?.geometry.getAttribute('color')
+    if (colours) { for (let i = 0; i < colours.count; i++) colours.setXYZ(i, 0.85, 0.64, 0.62); colours.needsUpdate = true }
+  }
+  else updateDistanceColours()
+  updateDistanceVisibility()
+})
+
+distanceLegend = document.createElement('div')
+distanceLegend.id = 'distance-legend'
+distanceLegend.innerHTML = '<strong>Tumour distance</strong><div class="distance-gradient"></div><div class="distance-labels"><span>6 mm</span><span>10 mm</span><span>16+ mm</span></div>'
+document.body.appendChild(distanceLegend)
 
 let simMs = 0
 let frameMs = 16
@@ -163,6 +226,7 @@ renderer.setAnimationLoop(() => {
     position.needsUpdate = true
     mesh.geometry.computeVertexNormals()
     mesh.geometry.computeBoundingSphere()
+    updateDistanceColours()
     stats.textContent =
       `${solver.count} particles, ${solver.edges.length / 2} edges | ` +
       `sim ${simMs.toFixed(2)} ms | ${(1000 / frameMs).toFixed(0)} fps | ` +
