@@ -46,7 +46,7 @@ let zoom = 1;
 const baseFOV = camera.fov;
 
 renderer.domElement.addEventListener('dblclick', (event) => {
-    const point = pick(event, camera, brain);
+    const point = pick(event, camera, [brain, patch]);
     if (!point) return;
     entryPoint.position.copy(point);
     entryPoint.visible = true;
