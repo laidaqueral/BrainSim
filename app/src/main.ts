@@ -4,6 +4,7 @@ import { createScene } from './scene/setup.ts';
 import { loadPLY, loadOBJ } from './scene/loaders.ts';
 import { pick } from './scene/pick.ts';
 import { enterMicroscope, setZoom } from './scene/microscope.ts';
+import { cutHole } from './scene/cutHole.ts';
 
 const helpOverview = document.getElementById('help-overview')!
 const helpMicroscope = document.getElementById('help-microscope')!
@@ -13,6 +14,8 @@ const { scene, camera, controls, renderer, start } = createScene();
 
 const brain = await loadPLY('/data/ernie/1002_gray_matter.ply', new THREE.MeshStandardMaterial({ color: 0xe8b4a8, side : THREE.DoubleSide }));
 const tumor = await loadOBJ('/data/tumor.obj', new THREE.MeshStandardMaterial({ color: 0xcc2222, transparent : true, opacity: 0.8, depthTest : false }));
+const boundary = await fetch('/data/patch_boundary.json').then((r) => r.json());
+cutHole(brain, new THREE.Vector3(...boundary.entry), 22);
 
 scene.add(brain, tumor);
 

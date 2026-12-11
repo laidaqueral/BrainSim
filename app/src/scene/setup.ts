@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 
 export function createScene() {
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera( 35, window.innerWidth / window.innerHeight, 0.1,  1000 );
+    const camera = new THREE.PerspectiveCamera( 35, window.innerWidth / window.innerHeight, 1, 5000 );
 
     const renderer = new THREE.WebGLRenderer( {antialias: true} );
     renderer.setSize( window.innerWidth, innerHeight );
@@ -21,11 +21,12 @@ export function createScene() {
         renderer.setSize(innerWidth, innerHeight);
     });
 
-    function start() {
+    function start(onFrame?: () => void) {
         renderer.setAnimationLoop(() => {
             controls.update();
             headLight.position.copy(camera.position);
             headLight.target.position.copy(controls.target);
+            onFrame?.();
             renderer.render(scene, camera);
         })
     }
