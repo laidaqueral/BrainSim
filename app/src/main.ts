@@ -8,6 +8,7 @@ import { cutHole } from './scene/cutHole.ts';
 import { loadPatch } from './sim/patch.ts';
 import { Dragger } from './sim/drag.ts';
 import { createDistanceColours } from './geometry/distance.ts';
+import { createSimControls } from './ui/gui.ts';
 
 const helpOverview = document.getElementById('help-overview')!
 const helpMicroscope = document.getElementById('help-microscope')!
@@ -18,13 +19,14 @@ const { scene, camera, controls, renderer, start } = createScene();
 const brain = await loadPLY('/data/ernie/1002_gray_matter.ply', new THREE.MeshStandardMaterial({ color: 0xe8b4a8, side : THREE.DoubleSide }));
 const tumor = await loadOBJ('/data/tumor.obj', new THREE.MeshStandardMaterial({ color: 0xcc2222, transparent : true, opacity: 0.8, depthTest : false }));
 
-const { solver, mesh: patch, entry: patchEntry } = await loadPatch();
+const { solver, mesh: patch, entry: patchEntry, pins } = await loadPatch();
 cutHole(brain, patchEntry, 22);
-scene.add(patch);
+scene.add(patch, pins);
 
 const dragger = new Dragger(camera, renderer.domElement, controls);
 dragger.attach(patch, solver);
-dragger.radius = 6;
+
+const params = createSimControls(solver, dragger, patch, pins);
 
 scene.add(brain, tumor);
 const updateDistances = createDistanceColours(patch, tumor);
@@ -90,10 +92,28 @@ renderer.domElement.addEventListener('wheel', (event) => {
     zoomText.textContent = 'x' + zoom.toFixed(1);
 })
 
+const stats = document.getElementById('stats')!;
+let simMs = 0;
+let frameMs = 16;
+let last = performance.now();
+
 start(() => {
-    solver.step(1 / 60);
-    updateDistances();
+    const now = performance.now();
+    frameMs = 0.95 * frameMs + 0.05 * (now - last);
+    last = now;
+
+    if (params.running) {
+        const t0 = performance.now();
+        solver.step(1 / 60);
+        simMs = 0.95 * simMs + 0.05 * (performance.now() - t0);
+    }
+    if (params.showDistance) updateDistances();
     patch.geometry.attributes.position.needsUpdate = true;
     patch.geometry.computeVertexNormals();
     patch.geometry.computeBoundingSphere();
+
+    stats.textContent =
+        `${solver.count} particles, ${solver.edges.length / 2} edges | ` +
+        `sim ${simMs.toFixed(2)} ms | ${(1000 / frameMs).toFixed(0)} fps | ` +
+        `max stretch ${((solver.maxStretch() - 1) * 100).toFixed(1)}%`;
 });

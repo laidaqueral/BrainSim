@@ -13,7 +13,12 @@ export async function loadPatch() {
     geometry.computeVertexNormals();
     const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: 0xe8b4a8, side: THREE.DoubleSide }));
 
+    const pinGeometry = new THREE.BufferGeometry()
+    const pins = new THREE.Points(pinGeometry, new THREE.PointsMaterial({ color: 0x44aaff, size: 4, sizeAttenuation: false }))
+    pinGeometry.setAttribute('position', geometry.getAttribute('position'))
+    pinGeometry.setIndex([...solver.pinned.keys()].filter((i) => solver.pinned[i]))
+
     const entry = new THREE.Vector3(...boundary.entry);
 
-    return { solver, mesh, entry};
+    return { solver, mesh, entry, pins };
 }

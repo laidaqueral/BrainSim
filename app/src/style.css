@@ -26,7 +26,44 @@ canvas {
   display: none; 
 }
 
-#distance-legend { position: absolute; right: 12px; bottom: 18px; width: 220px; padding: 12px 14px; border: 1px solid #ffffff30; border-radius: 8px; background: #17191de8; color: #f2f2f2; font: 12px system-ui, sans-serif; pointer-events: none; }
-#distance-legend strong { display: block; margin-bottom: 9px; font-size: 13px; }
-.distance-gradient { height: 12px; border-radius: 6px; background: linear-gradient(90deg, #e6190a 0%, #e6e60a 40%, #04e60a 100%); }
-.distance-labels { display: flex; justify-content: space-between; margin-top: 5px; color: #d3d5d9; font-variant-numeric: tabular-nums; }
+#distance-legend { 
+  position: absolute; 
+  right: 12px; 
+  bottom: 18px; 
+  width: 220px; 
+  padding: 12px 14px; 
+  border: 1px solid #ffffff30; 
+  border-radius: 8px; 
+  background: #17191de8; 
+  color: #f2f2f2; 
+  font: 12px system-ui, sans-serif; 
+  pointer-events: none; 
+}
+
+#distance-legend strong { 
+  display: block; 
+  margin-bottom: 9px; 
+  font-size: 13px; 
+}
+
+.distance-gradient { 
+  height: 12px; 
+  border-radius: 6px; 
+  background: linear-gradient(90deg, #e6190a 0%, #e6e60a 40%, #04e60a 100%); 
+}
+
+.distance-labels { 
+  display: flex; 
+  justify-content: space-between; 
+  margin-top: 5px; 
+  color: #d3d5d9; 
+  font-variant-numeric: tabular-nums; 
+}
+
+#stats { 
+  position: absolute; 
+  left: 10px; 
+  bottom: 10px; 
+  color: #ccc; 
+  font: 13px monospace; 
+}
