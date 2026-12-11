@@ -10,16 +10,23 @@
       <div id="help-overview">
         <b>Overview</b><br>
         Double-click: set entry point<br>
-        M: microscope view
+        M: microscope view<br>
+        Drag: pull tissue<br>
         R: reset tissue<br>
       </div>
       <div id="help-microscope">
         <b>Microscope</b><br>
         Double-click: move entry point<br>
         Scroll: zoom (<span id="zoom">x1.0</span>)<br>
-        Esc: back to overview
+        Drag: pull tissue<br>
         R: reset tissue<br>
+        Esc: back to overview<br>
       </div>
+    </div>
+    <div id="distance-legend">
+      <strong>Tumour distance</strong>
+      <div class="distance-gradient"></div>
+      <div class="distance-labels"><span>6 mm</span><span>10 mm</span><span>16+ mm</span></div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
