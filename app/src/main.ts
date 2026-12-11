@@ -7,6 +7,7 @@ import { enterMicroscope, setZoom } from './scene/microscope.ts';
 import { cutHole } from './scene/cutHole.ts';
 import { loadPatch } from './sim/patch.ts';
 import { Dragger } from './sim/drag.ts';
+import { createDistanceColours } from './geometry/distance.ts';
 
 const helpOverview = document.getElementById('help-overview')!
 const helpMicroscope = document.getElementById('help-microscope')!
@@ -26,6 +27,7 @@ dragger.attach(patch, solver);
 dragger.radius = 6;
 
 scene.add(brain, tumor);
+const updateDistances = createDistanceColours(patch, tumor);
 
 const brainMiddle = new THREE.Box3().setFromObject(brain).getCenter(new THREE.Vector3());
 controls.target.copy(brainMiddle);
@@ -74,6 +76,10 @@ window.addEventListener('keydown', (event) => {
         setZoom(camera, baseFOV, zoom);
         zoomText.textContent = 'x1.0';
     }
+
+    if (event.key.toLowerCase() === 'r') {
+        solver.reset();
+    }
 })
 
 renderer.domElement.addEventListener('wheel', (event) => {
@@ -86,6 +92,7 @@ renderer.domElement.addEventListener('wheel', (event) => {
 
 start(() => {
     solver.step(1 / 60);
+    updateDistances();
     patch.geometry.attributes.position.needsUpdate = true;
     patch.geometry.computeVertexNormals();
     patch.geometry.computeBoundingSphere();
