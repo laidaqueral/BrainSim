@@ -3,6 +3,11 @@ import * as THREE from 'three'
 import { createScene } from './scene/setup.ts';
 import { loadPLY, loadOBJ } from './scene/loaders.ts';
 import { pick } from './scene/pick.ts';
+import { enterMicroscope, setZoom } from './scene/microscope.ts';
+
+const helpOverview = document.getElementById('help-overview')!
+const helpMicroscope = document.getElementById('help-microscope')!
+const zoomText = document.getElementById('zoom')!
 
 const { scene, camera, controls, renderer, start } = createScene();
 
@@ -14,17 +19,57 @@ scene.add(brain, tumor);
 const brainMiddle = new THREE.Box3().setFromObject(brain).getCenter(new THREE.Vector3());
 controls.target.copy(brainMiddle);
 camera.position.set(brainMiddle.x, brainMiddle. y, brainMiddle. z + 400);
+const initialPosition = camera.position.clone();
 
 const entryPoint = new THREE.Mesh(new THREE.SphereGeometry(2), new THREE.MeshBasicMaterial({ color: 0x00ff66 }));
 entryPoint.visible = false;
 scene.add(entryPoint);
 
-renderer.domElement.addEventListener('pointerdown', (event) => {
-    if (!event.shiftKey) return;
+let inMicroscope = false;
+let zoom = 1;
+const baseFOV = camera.fov;
+
+renderer.domElement.addEventListener('dblclick', (event) => {
     const point = pick(event, camera, brain);
     if (!point) return;
     entryPoint.position.copy(point);
     entryPoint.visible = true;
+    if (inMicroscope) {
+        enterMicroscope(tumor, entryPoint, camera, controls);
+    }
 });
+
+window.addEventListener('keydown', (event) => {
+    if (event.key.toLowerCase() === 'm') {
+        if(entryPoint.visible) {
+            enterMicroscope(tumor, entryPoint, camera, controls);
+            inMicroscope = true;
+            controls.enableRotate = controls.enablePan = controls.enableZoom = false;
+            helpOverview.style.display = 'none';
+            helpMicroscope.style.display = 'block';
+        }   
+    }
+
+    if (event.key === 'Escape') {
+        camera.position.copy(initialPosition);
+        controls.target.copy(brainMiddle);
+        inMicroscope = false;
+        controls.enableRotate = controls.enablePan = true;
+        helpOverview.style.display = 'block';
+        helpMicroscope.style.display = 'none';
+        controls.enableZoom = true;
+        zoom = 1;
+        setZoom(camera, baseFOV, zoom);
+        zoomText.textContent = 'x1.0';
+    }
+})
+
+renderer.domElement.addEventListener('wheel', (event) => {
+    if (!inMicroscope) return;
+    event.deltaY < 0 ? zoom *= 1.1 : zoom /= 1.1;
+    zoom = THREE.MathUtils.clamp(zoom, 1, 12);
+    setZoom(camera, baseFOV, zoom);
+    zoomText.textContent = 'x' + zoom.toFixed(1);
+})
 
 start();
