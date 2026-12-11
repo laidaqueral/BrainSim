@@ -13,6 +13,7 @@ import { createSimControls } from './ui/gui.ts';
 const helpOverview = document.getElementById('help-overview')!
 const helpMicroscope = document.getElementById('help-microscope')!
 const zoomText = document.getElementById('zoom')!
+const eyepiece = document.getElementById('eyepiece')!
 
 const { scene, camera, controls, renderer, start } = createScene();
 
@@ -63,6 +64,10 @@ window.addEventListener('keydown', (event) => {
             controls.enableRotate = controls.enablePan = controls.enableZoom = false;
             helpOverview.style.display = 'none';
             helpMicroscope.style.display = 'block';
+            eyepiece.style.display = 'block';
+            zoom = 1.5;
+            setZoom(camera, baseFOV, zoom);
+            zoomText.textContent = 'x1.5';
         }   
     }
 
@@ -73,6 +78,7 @@ window.addEventListener('keydown', (event) => {
         controls.enableRotate = controls.enablePan = true;
         helpOverview.style.display = 'block';
         helpMicroscope.style.display = 'none';
+        eyepiece.style.display = 'none';
         controls.enableZoom = true;
         zoom = 1;
         setZoom(camera, baseFOV, zoom);
@@ -86,7 +92,7 @@ window.addEventListener('keydown', (event) => {
 
 renderer.domElement.addEventListener('wheel', (event) => {
     if (!inMicroscope) return;
-    event.deltaY < 0 ? zoom *= 1.1 : zoom /= 1.1;
+    event.deltaY < 0 ? zoom *= 1.25 : zoom /= 1.25;
     zoom = THREE.MathUtils.clamp(zoom, 1, 12);
     setZoom(camera, baseFOV, zoom);
     zoomText.textContent = 'x' + zoom.toFixed(1);
