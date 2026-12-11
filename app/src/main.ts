@@ -5,6 +5,8 @@ import { loadPLY, loadOBJ } from './scene/loaders.ts';
 import { pick } from './scene/pick.ts';
 import { enterMicroscope, setZoom } from './scene/microscope.ts';
 import { cutHole } from './scene/cutHole.ts';
+import { loadPatch } from './sim/patch.ts';
+import { Dragger } from './sim/drag.ts';
 
 const helpOverview = document.getElementById('help-overview')!
 const helpMicroscope = document.getElementById('help-microscope')!
@@ -14,9 +16,14 @@ const { scene, camera, controls, renderer, start } = createScene();
 
 const brain = await loadPLY('/data/ernie/1002_gray_matter.ply', new THREE.MeshStandardMaterial({ color: 0xe8b4a8, side : THREE.DoubleSide }));
 const tumor = await loadOBJ('/data/tumor.obj', new THREE.MeshStandardMaterial({ color: 0xcc2222, transparent : true, opacity: 0.8, depthTest : false }));
-const boundary = await fetch('/data/patch_boundary.json').then((r) => r.json());
-const patchEntry = new THREE.Vector3(...boundary.entry);
+
+const { solver, mesh: patch, entry: patchEntry } = await loadPatch();
 cutHole(brain, patchEntry, 22);
+scene.add(patch);
+
+const dragger = new Dragger(camera, renderer.domElement, controls);
+dragger.attach(patch, solver);
+dragger.radius = 6;
 
 scene.add(brain, tumor);
 
@@ -77,4 +84,9 @@ renderer.domElement.addEventListener('wheel', (event) => {
     zoomText.textContent = 'x' + zoom.toFixed(1);
 })
 
-start();
+start(() => {
+    solver.step(1 / 60);
+    patch.geometry.attributes.position.needsUpdate = true;
+    patch.geometry.computeVertexNormals();
+    patch.geometry.computeBoundingSphere();
+});
