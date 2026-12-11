@@ -4,17 +4,33 @@ import { createScene } from './scene/setup.ts';
 import { loadPLY, loadOBJ } from './scene/loaders.ts';
 import { pick } from './scene/pick.ts';
 import { enterMicroscope, setZoom } from './scene/microscope.ts';
+import { cutHole } from './scene/cutHole.ts';
+import { loadPatch } from './sim/patch.ts';
+import { Dragger } from './sim/drag.ts';
+import { createDistanceColours } from './geometry/distance.ts';
+import { createSimControls } from './ui/gui.ts';
 
 const helpOverview = document.getElementById('help-overview')!
 const helpMicroscope = document.getElementById('help-microscope')!
 const zoomText = document.getElementById('zoom')!
+const eyepiece = document.getElementById('eyepiece')!
 
 const { scene, camera, controls, renderer, start } = createScene();
 
 const brain = await loadPLY('/data/ernie/1002_gray_matter.ply', new THREE.MeshStandardMaterial({ color: 0xe8b4a8, side : THREE.DoubleSide }));
 const tumor = await loadOBJ('/data/tumor.obj', new THREE.MeshStandardMaterial({ color: 0xcc2222, transparent : true, opacity: 0.8, depthTest : false }));
 
+const { solver, mesh: patch, entry: patchEntry, pins } = await loadPatch();
+cutHole(brain, patchEntry, 22);
+scene.add(patch, pins);
+
+const dragger = new Dragger(camera, renderer.domElement, controls);
+dragger.attach(patch, solver);
+
+const params = createSimControls(solver, dragger, patch, pins);
+
 scene.add(brain, tumor);
+const updateDistances = createDistanceColours(patch, tumor);
 
 const brainMiddle = new THREE.Box3().setFromObject(brain).getCenter(new THREE.Vector3());
 controls.target.copy(brainMiddle);
@@ -22,7 +38,8 @@ camera.position.set(brainMiddle.x, brainMiddle. y, brainMiddle. z + 400);
 const initialPosition = camera.position.clone();
 
 const entryPoint = new THREE.Mesh(new THREE.SphereGeometry(2), new THREE.MeshBasicMaterial({ color: 0x00ff66 }));
-entryPoint.visible = false;
+entryPoint.position.copy(patchEntry);
+entryPoint.visible = true;
 scene.add(entryPoint);
 
 let inMicroscope = false;
@@ -30,7 +47,7 @@ let zoom = 1;
 const baseFOV = camera.fov;
 
 renderer.domElement.addEventListener('dblclick', (event) => {
-    const point = pick(event, camera, brain);
+    const point = pick(event, camera, [brain, patch]);
     if (!point) return;
     entryPoint.position.copy(point);
     entryPoint.visible = true;
@@ -47,6 +64,10 @@ window.addEventListener('keydown', (event) => {
             controls.enableRotate = controls.enablePan = controls.enableZoom = false;
             helpOverview.style.display = 'none';
             helpMicroscope.style.display = 'block';
+            eyepiece.style.display = 'block';
+            zoom = 1.5;
+            setZoom(camera, baseFOV, zoom);
+            zoomText.textContent = 'x1.5';
         }   
     }
 
@@ -57,19 +78,48 @@ window.addEventListener('keydown', (event) => {
         controls.enableRotate = controls.enablePan = true;
         helpOverview.style.display = 'block';
         helpMicroscope.style.display = 'none';
+        eyepiece.style.display = 'none';
         controls.enableZoom = true;
         zoom = 1;
         setZoom(camera, baseFOV, zoom);
         zoomText.textContent = 'x1.0';
     }
+
+    if (event.key.toLowerCase() === 'r') {
+        solver.reset();
+    }
 })
 
 renderer.domElement.addEventListener('wheel', (event) => {
     if (!inMicroscope) return;
-    event.deltaY < 0 ? zoom *= 1.1 : zoom /= 1.1;
+    event.deltaY < 0 ? zoom *= 1.25 : zoom /= 1.25;
     zoom = THREE.MathUtils.clamp(zoom, 1, 12);
     setZoom(camera, baseFOV, zoom);
     zoomText.textContent = 'x' + zoom.toFixed(1);
 })
 
-start();
+const stats = document.getElementById('stats')!;
+let simMs = 0;
+let frameMs = 16;
+let last = performance.now();
+
+start(() => {
+    const now = performance.now();
+    frameMs = 0.95 * frameMs + 0.05 * (now - last);
+    last = now;
+
+    if (params.running) {
+        const t0 = performance.now();
+        solver.step(1 / 60);
+        simMs = 0.95 * simMs + 0.05 * (performance.now() - t0);
+    }
+    if (params.showDistance) updateDistances();
+    patch.geometry.attributes.position.needsUpdate = true;
+    patch.geometry.computeVertexNormals();
+    patch.geometry.computeBoundingSphere();
+
+    stats.textContent =
+        `${solver.count} particles, ${solver.edges.length / 2} edges | ` +
+        `sim ${simMs.toFixed(2)} ms | ${(1000 / frameMs).toFixed(0)} fps | ` +
+        `max stretch ${((solver.maxStretch() - 1) * 100).toFixed(1)}%`;
+});

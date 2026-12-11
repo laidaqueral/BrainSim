@@ -25,3 +25,76 @@ canvas {
 #help-microscope { 
   display: none; 
 }
+
+#distance-legend { 
+  position: absolute; 
+  right: 12px; 
+  bottom: 18px; 
+  width: 220px; 
+  padding: 12px 14px; 
+  border: 1px solid #ffffff30; 
+  border-radius: 8px; 
+  background: #17191de8; 
+  color: #f2f2f2; 
+  font: 12px system-ui, sans-serif; 
+  pointer-events: none; 
+}
+
+#distance-legend strong { 
+  display: block; 
+  margin-bottom: 9px; 
+  font-size: 13px; 
+}
+
+.distance-gradient { 
+  height: 12px; 
+  border-radius: 6px; 
+  background: linear-gradient(90deg, #e6190a 0%, #e6e60a 40%, #04e60a 100%); 
+}
+
+.distance-labels { 
+  display: flex; 
+  justify-content: space-between; 
+  margin-top: 5px; 
+  color: #d3d5d9; 
+  font-variant-numeric: tabular-nums; 
+}
+
+#stats { 
+  position: absolute; 
+  left: 10px; 
+  bottom: 10px; 
+  color: #ccc; 
+  font: 13px monospace; 
+}
+
+#eyepiece {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  display: none;
+  background: radial-gradient(circle at center,
+    transparent 0,
+    transparent 32vmin,
+    rgba(0, 0, 0, 0.9) 35vmin,
+    black 40vmin);
+}
+
+#crosshair {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%);
+}
+
+#crosshair::before,
+#crosshair::after {
+  content: '';
+  position: absolute;
+  background: rgba(255, 255, 255, 0.7);
+}
+
+#crosshair::before { left: 50%; top: 0; width: 1px; height: 100%; }
+#crosshair::after  { top: 50%; left: 0; height: 1px; width: 100%; }
