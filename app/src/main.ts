@@ -8,6 +8,7 @@ import { PBDSolver } from './sim/pbd.ts';
 import { Dragger } from './sim/drag.ts';
 import { createNormalUpdater } from './sim/normals.ts';
 import { createDistanceColours } from './geometry/distance.ts';
+import { keepLargestComponent } from './geometry/components.ts';
 import { createSimControls } from './ui/gui.ts';
 
 const helpOverview = document.getElementById('help-overview')!
@@ -18,6 +19,9 @@ const eyepiece = document.getElementById('eyepiece')!
 const { scene, camera, controls, renderer, start } = createScene();
 
 const brain = await loadPLY('/data/ernie/1002_gray_matter.ply', new THREE.MeshStandardMaterial({ color: 0xe8b4a8, side : THREE.DoubleSide }));
+brain.geometry = keepLargestComponent(brain.geometry);
+brain.geometry.computeVertexNormals();
+brain.geometry.computeBoundsTree();
 const tumor = await loadOBJ('/data/tumor.obj', new THREE.MeshStandardMaterial({ color: 0xcc2222, transparent : true, opacity: 0.8, depthTest : false }));
 
 const solver = new PBDSolver(brain.geometry.attributes.position.array, brain.geometry.index!.array, [], 30);
