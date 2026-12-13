@@ -36,8 +36,10 @@ dragger.attach(brain, solver);
 const params = createSimControls(solver, dragger, brain);
 
 scene.add(brain, tumor);
-const updateDistances = createDistanceColours(brain, tumor);
+const distances = createDistanceColours(brain, tumor);
 let distancesShown = false;
+let framesSinceTumour = 0;
+let tumourStale = false;
 
 const brainMiddle = new THREE.Box3().setFromObject(brain).getCenter(new THREE.Vector3());
 controls.target.copy(brainMiddle);
@@ -121,12 +123,23 @@ start(() => {
         simMs = 0.95 * simMs + 0.05 * (performance.now() - t0);
     }
     const moved = solver.takeMoved();
-    if (params.showDistance && !distancesShown) updateDistances();
-    else if (params.showDistance && moved.length > 0) updateDistances(moved);
-    distancesShown = params.showDistance;
+    if (params.showDistance !== distancesShown) {
+        distances.show(params.showDistance);
+        distancesShown = params.showDistance;
+    } else if (params.showDistance && moved.length > 0) {
+        distances.updateCortex(moved);
+    }
     if (moved.length > 0) {
         brain.geometry.attributes.position.needsUpdate = true;
         updateNormals(moved);
+        tumourStale = true;
+    }
+    // recolouring the tumour takes about 6 ms, so it waits up to 10 frames while the tissue moves
+    framesSinceTumour++;
+    if (params.showDistance && tumourStale && (framesSinceTumour >= 10 || solver.active.length === 0)) {
+        distances.updateTumour();
+        tumourStale = false;
+        framesSinceTumour = 0;
     }
 
     stats.textContent =

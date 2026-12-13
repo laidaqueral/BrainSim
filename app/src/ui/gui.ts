@@ -44,10 +44,6 @@ export function createSimControls(solver :PBDSolver, dragger: Dragger, tissue: T
     view.add(params, 'wireframe').onChange(applyParams)
     view.add(params, 'showDistance').name('tumour distance').onChange(() => {
         legend.style.display = params.showDistance ? 'block' : 'none';
-        if (!params.showDistance) {
-            const colours = tissue.geometry.getAttribute('color')
-            if (colours) { for (let i = 0; i < colours.count; i++) colours.setXYZ(i, 0.85, 0.64, 0.62); colours.needsUpdate = true }
-        }   
     })
 
     applyParams();
