@@ -24,7 +24,7 @@ const solver = new PBDSolver(brain.geometry.attributes.position.array, brain.geo
 brain.geometry.setAttribute('position', new THREE.BufferAttribute(solver.pos, 3));
 const updateNormals = createNormalUpdater(brain.geometry);
 const { entry } = await fetch('/data/patch_boundary.json').then((r) => r.json());
-const patchEntry = new THREE.Vector3(...entry);
+const startEntry = new THREE.Vector3(...entry);
 
 const dragger = new Dragger(camera, renderer.domElement, controls);
 dragger.attach(brain, solver);
@@ -41,7 +41,7 @@ camera.position.set(brainMiddle.x, brainMiddle. y, brainMiddle. z + 400);
 const initialPosition = camera.position.clone();
 
 const entryPoint = new THREE.Mesh(new THREE.SphereGeometry(2), new THREE.MeshBasicMaterial({ color: 0x00ff66 }));
-entryPoint.position.copy(patchEntry);
+entryPoint.position.copy(startEntry);
 entryPoint.visible = true;
 scene.add(entryPoint);
 

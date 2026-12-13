@@ -3,10 +3,9 @@ import type { Dragger } from "../sim/drag"
 import type { PBDSolver } from "../sim/pbd"
 import GUI from 'three/addons/libs/lil-gui.module.min.js'
 
-export function createSimControls(solver :PBDSolver, dragger: Dragger, patch: THREE.Mesh, pins?: THREE.Points) {
+export function createSimControls(solver :PBDSolver, dragger: Dragger, tissue: THREE.Mesh) {
     const legend = document.getElementById('distance-legend')!
     const params = {
-        // scene: 'cortex patch',
         running: true,
         substeps: 10,
         edgeStiffness: 3.5,
@@ -15,7 +14,6 @@ export function createSimControls(solver :PBDSolver, dragger: Dragger, patch: TH
         damping: 4,
         grabRadius: 6,
         wireframe: false,
-        showPins: true,
         showDistance: true,
         reset: () => solver.reset(),
     }
@@ -28,13 +26,11 @@ export function createSimControls(solver :PBDSolver, dragger: Dragger, patch: TH
         solver.tetherCompliance = params.tetherStiffness > 0 ? 10 ** -params.tetherStiffness : 0
         solver.damping = params.damping
         dragger.radius = params.grabRadius
-        if (patch.material instanceof THREE.MeshStandardMaterial) patch.material.wireframe = params.wireframe
-        if (pins) pins.visible = params.showPins
+        if (tissue.material instanceof THREE.MeshStandardMaterial) tissue.material.wireframe = params.wireframe
         gui.controllersRecursive().forEach((c) => c.updateDisplay())
     }
 
     const gui = new GUI()
-    // gui.add(params, 'scene', ['cortex patch', 'test cloth']).onChange((v: string) => (v === 'test cloth' ? makeCloth() : makePatch()))
     gui.add(params, 'running')
     gui.add(params, 'reset')
     const sim = gui.addFolder('simulation')
@@ -46,11 +42,10 @@ export function createSimControls(solver :PBDSolver, dragger: Dragger, patch: TH
     sim.add(params, 'grabRadius', 0, 15, 0.5).name('grab radius (mm)').onChange(applyParams)
     const view = gui.addFolder('view')
     view.add(params, 'wireframe').onChange(applyParams)
-    if (pins) view.add(params, 'showPins').name('pinned border').onChange(applyParams)
     view.add(params, 'showDistance').name('tumour distance').onChange(() => {
         legend.style.display = params.showDistance ? 'block' : 'none';
         if (!params.showDistance) {
-            const colours = patch?.geometry.getAttribute('color')
+            const colours = tissue.geometry.getAttribute('color')
             if (colours) { for (let i = 0; i < colours.count; i++) colours.setXYZ(i, 0.85, 0.64, 0.62); colours.needsUpdate = true }
         }   
     })
