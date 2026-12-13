@@ -9,6 +9,7 @@ export class PBDSolver {
   readonly edges: Uint32Array
   readonly bends: Uint32Array
   readonly pinned: Uint8Array
+  readonly regionRadius: number
 
   substeps = 10
   gravity = [0, 0, 0]
@@ -16,6 +17,7 @@ export class PBDSolver {
   edgeCompliance = 1e-4
   bendCompliance = 0
   tetherCompliance = 1e-3
+  sleepDistance = 0.01
 
   private prev: Float32Array
   private vel: Float32Array
@@ -24,34 +26,51 @@ export class PBDSolver {
   private bendLengths: Float32Array
   private grabbed: number[] = []
   private grabStart = new Float32Array(0)
+  private awake: Uint8Array
+  private particles = new Uint32Array(0)
+  private activeEdges = new Uint32Array(0)
+  private activeBends = new Uint32Array(0)
+  private moved: ArrayLike<number> = []
 
-  constructor(positions: ArrayLike<number>, faces: ArrayLike<number>, pinned: Iterable<number> = []) {
+  constructor(positions: ArrayLike<number>, faces: ArrayLike<number>, pinned: Iterable<number> = [], regionRadius = 0) {
     this.count = positions.length / 3
     this.pos = Float32Array.from(positions)
     this.rest = Float32Array.from(positions)
     this.prev = Float32Array.from(positions)
     this.vel = new Float32Array(positions.length)
-    this.invMass = new Float32Array(this.count).fill(1)
+    this.invMass = new Float32Array(this.count)
     this.pinned = new Uint8Array(this.count)
-    for (const i of pinned) {
-      this.pinned[i] = 1
-      this.invMass[i] = 0
-    }
+    for (const i of pinned) this.pinned[i] = 1
+    this.awake = new Uint8Array(this.count)
+    this.regionRadius = regionRadius
     const [edges, bends] = edgesAndBends(faces, this.count)
     this.edges = edges
     this.bends = bends
     this.restLengths = lengths(this.pos, this.edges)
     this.bendLengths = lengths(this.pos, this.bends)
+    if (regionRadius === 0) this.wake(this.pinned.keys())
+  }
+
+  get active(): ArrayLike<number> {
+    return this.particles
+  }
+
+  // the particles that moved since the last call, so the renderer only has to update those
+  takeMoved() {
+    const moved = this.moved
+    this.moved = []
+    return moved
   }
 
   step(dt: number) {
+    if (this.particles.length === 0) return
     const h = dt / this.substeps
     const [gx, gy, gz] = this.gravity
     const keep = Math.max(0, 1 - this.damping * h)
-    const { pos, prev, vel, invMass } = this
+    const { pos, prev, vel, invMass, particles } = this
 
     for (let s = 0; s < this.substeps; s++) {
-      for (let i = 0; i < this.count; i++) {
+      for (const i of particles) {
         if (invMass[i] === 0) continue
         const k = 3 * i
         vel[k] = (vel[k] + gx * h) * keep
@@ -65,11 +84,11 @@ export class PBDSolver {
         pos[k + 2] += vel[k + 2] * h
       }
 
-      this.solveDistances(this.edges, this.restLengths, this.edgeCompliance / (h * h))
-      if (this.bendCompliance > 0) this.solveDistances(this.bends, this.bendLengths, this.bendCompliance / (h * h))
+      this.solveDistances(this.edges, this.restLengths, this.activeEdges, this.edgeCompliance / (h * h))
+      if (this.bendCompliance > 0) this.solveDistances(this.bends, this.bendLengths, this.activeBends, this.bendCompliance / (h * h))
       if (this.tetherCompliance > 0) this.solveTethers(h)
 
-      for (let i = 0; i < this.count; i++) {
+      for (const i of particles) {
         const k = 3 * i
         if (invMass[i] === 0) {
           vel[k] = vel[k + 1] = vel[k + 2] = 0
@@ -80,11 +99,13 @@ export class PBDSolver {
         vel[k + 2] = (pos[k + 2] - prev[k + 2]) / h
       }
     }
+    this.moved = particles
+    if (this.regionRadius > 0 && this.grabbed.length === 0) this.sleepIfSettled(dt)
   }
 
-  private solveDistances(pairs: Uint32Array, restLengths: Float32Array, alpha: number) {
+  private solveDistances(pairs: Uint32Array, restLengths: Float32Array, active: Uint32Array, alpha: number) {
     const { pos, invMass } = this
-    for (let e = 0; e < restLengths.length; e++) {
+    for (const e of active) {
       const i = pairs[2 * e]
       const j = pairs[2 * e + 1]
       const w = invMass[i] + invMass[j]
@@ -109,7 +130,7 @@ export class PBDSolver {
   private solveTethers(h: number) {
     const { pos, rest, invMass } = this
     const alpha = this.tetherCompliance / (h * h)
-    for (let i = 0; i < this.count; i++) {
+    for (const i of this.particles) {
       const w = invMass[i]
       if (w === 0) continue
       const f = w / (w + alpha)
@@ -122,6 +143,7 @@ export class PBDSolver {
 
   grab(indices: number[]) {
     this.release()
+    if (this.regionRadius > 0 && indices.length > 0) this.wakeAround(indices)
     this.grabbed = indices.filter((i) => !this.pinned[i])
     this.grabStart = new Float32Array(this.grabbed.length * 3)
     this.grabbed.forEach((i, n) => {
@@ -148,16 +170,89 @@ export class PBDSolver {
     this.pos.set(this.rest)
     this.prev.set(this.rest)
     this.vel.fill(0)
+    if (this.regionRadius > 0) this.sleep()
+    else this.moved = this.particles
   }
 
   maxStretch() {
-    let worst = 0
-    for (let e = 0; e < this.restLengths.length; e++) {
+    let worst = 1
+    for (const e of this.activeEdges) {
       const r = dist(this.pos, this.edges[2 * e], this.edges[2 * e + 1]) / this.restLengths[e]
       if (r > worst) worst = r
     }
     return worst
   }
+
+  private wakeAround(indices: number[]) {
+    const { rest } = this
+    let cx = 0
+    let cy = 0
+    let cz = 0
+    for (const i of indices) {
+      cx += rest[3 * i]
+      cy += rest[3 * i + 1]
+      cz += rest[3 * i + 2]
+    }
+    cx /= indices.length
+    cy /= indices.length
+    cz /= indices.length
+    const r2 = this.regionRadius * this.regionRadius
+    const near: number[] = []
+    for (let i = 0; i < this.count; i++) {
+      if (this.awake[i]) continue
+      const dx = rest[3 * i] - cx
+      const dy = rest[3 * i + 1] - cy
+      const dz = rest[3 * i + 2] - cz
+      if (dx * dx + dy * dy + dz * dz <= r2) near.push(i)
+    }
+    this.wake(near)
+  }
+
+  // a sleeping particle has zero inverse mass, so an edge from an awake particle to a
+  // sleeping one holds the awake region in place like a pinned border
+  private wake(indices: Iterable<number>) {
+    for (const i of indices) {
+      this.awake[i] = 1
+      this.invMass[i] = this.pinned[i] ? 0 : 1
+    }
+    const { awake } = this
+    const particles: number[] = []
+    for (let i = 0; i < this.count; i++) if (awake[i]) particles.push(i)
+    this.particles = Uint32Array.from(particles)
+    this.activeEdges = touching(this.edges, awake)
+    this.activeBends = touching(this.bends, awake)
+  }
+
+  private sleepIfSettled(dt: number) {
+    const { pos, rest, vel } = this
+    const maxSpeed = this.sleepDistance / dt
+    for (const i of this.particles) {
+      for (let k = 3 * i; k < 3 * i + 3; k++) {
+        if (Math.abs(pos[k] - rest[k]) > this.sleepDistance || Math.abs(vel[k]) > maxSpeed) return
+      }
+    }
+    this.sleep()
+  }
+
+  private sleep() {
+    this.moved = this.particles
+    for (const i of this.particles) {
+      this.pos.set(this.rest.subarray(3 * i, 3 * i + 3), 3 * i)
+      this.prev.set(this.rest.subarray(3 * i, 3 * i + 3), 3 * i)
+      this.vel.fill(0, 3 * i, 3 * i + 3)
+      this.awake[i] = 0
+      this.invMass[i] = 0
+    }
+    this.particles = new Uint32Array(0)
+    this.activeEdges = new Uint32Array(0)
+    this.activeBends = new Uint32Array(0)
+  }
+}
+
+function touching(pairs: Uint32Array, awake: Uint8Array) {
+  const out: number[] = []
+  for (let e = 0; e < pairs.length / 2; e++) if (awake[pairs[2 * e]] || awake[pairs[2 * e + 1]]) out.push(e)
+  return Uint32Array.from(out)
 }
 
 // bending as a distance constraint between the two vertices opposite a shared edge, much
