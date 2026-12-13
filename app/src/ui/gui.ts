@@ -15,6 +15,7 @@ export function createSimControls(solver :PBDSolver, dragger: Dragger, tissue: T
         grabRadius: 8,
         wireframe: false,
         showDistance: true,
+        cut: false,
         reset: () => solver.reset(),
     }
 
@@ -45,6 +46,7 @@ export function createSimControls(solver :PBDSolver, dragger: Dragger, tissue: T
     view.add(params, 'showDistance').name('tumour distance').onChange(() => {
         legend.style.display = params.showDistance ? 'block' : 'none';
     })
+    view.add(params, 'cut').name('cut away to the tumour').listen()
 
     applyParams();
 

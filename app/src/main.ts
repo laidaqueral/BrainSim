@@ -41,6 +41,15 @@ let distancesShown = false;
 let framesSinceTumour = 0;
 let tumourStale = false;
 
+// a plane through the tumour centre, facing the camera: everything between the camera and the
+// tumour is cut away, so the cortex next to the tumour shows
+const tumourMiddle = new THREE.Box3().setFromObject(tumor).getCenter(new THREE.Vector3());
+const cutPlane = new THREE.Plane();
+const viewDirection = new THREE.Vector3();
+const cutPlanes = [cutPlane];
+const noPlanes: THREE.Plane[] = [];
+renderer.localClippingEnabled = true;
+
 const brainMiddle = new THREE.Box3().setFromObject(brain).getCenter(new THREE.Vector3());
 controls.target.copy(brainMiddle);
 camera.position.set(brainMiddle.x, brainMiddle. y, brainMiddle. z + 400);
@@ -97,6 +106,10 @@ window.addEventListener('keydown', (event) => {
     if (event.key.toLowerCase() === 'r') {
         solver.reset();
     }
+
+    if (event.key.toLowerCase() === 'c') {
+        params.cut = !params.cut;
+    }
 })
 
 renderer.domElement.addEventListener('wheel', (event) => {
@@ -141,6 +154,10 @@ start(() => {
         tumourStale = false;
         framesSinceTumour = 0;
     }
+
+    camera.getWorldDirection(viewDirection);
+    cutPlane.setFromNormalAndCoplanarPoint(viewDirection, tumourMiddle);
+    brain.material.clippingPlanes = params.cut ? cutPlanes : noPlanes;
 
     stats.textContent =
         `${solver.active.length} of ${solver.count} particles moving | ` +
