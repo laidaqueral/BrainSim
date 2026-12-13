@@ -131,5 +131,17 @@ export function createDistanceColours(tissue: THREE.Mesh, tumour: THREE.Object3D
         tumourMaterial.needsUpdate = true;
     }
 
-    return { updateCortex, updateTumour, show };
+    function closestOnTumour(point: THREE.Vector3, target: THREE.Vector3) {
+        let distance = Infinity;
+        for (const bvh of tumourBvhs) {
+            const hit = bvh.closestPointToPoint(point, hitTarget);
+            if (hit && hit.distance < distance) {
+                distance = hit.distance;
+                target.copy(hit.point);
+            }
+        }
+        return distance;
+    }
+
+    return { updateCortex, updateTumour, show, closestOnTumour };
 }

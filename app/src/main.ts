@@ -60,6 +60,18 @@ entryPoint.position.copy(startEntry);
 entryPoint.visible = true;
 scene.add(entryPoint);
 
+// the straight line from the entry point to the nearest point of the tumour, and its length
+const tumourNearest = new THREE.Vector3();
+let depth = 0;
+const depthLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x00ff66, depthTest: false }));
+depthLine.renderOrder = 1;
+scene.add(depthLine);
+function updateDepth() {
+    depth = distances.closestOnTumour(entryPoint.position, tumourNearest);
+    depthLine.geometry.setFromPoints([entryPoint.position, tumourNearest]);
+}
+updateDepth();
+
 let inMicroscope = false;
 let zoom = 1;
 const baseFOV = camera.fov;
@@ -69,6 +81,7 @@ renderer.domElement.addEventListener('dblclick', (event) => {
     if (!point) return;
     entryPoint.position.copy(point);
     entryPoint.visible = true;
+    updateDepth();
     if (inMicroscope) {
         enterMicroscope(tumor, entryPoint, camera, controls);
     }
@@ -160,6 +173,7 @@ start(() => {
     brain.material.clippingPlanes = params.cut ? cutPlanes : noPlanes;
 
     stats.textContent =
+        `entry point ${depth.toFixed(0)} mm from the tumour | ` +
         `${solver.active.length} of ${solver.count} particles moving | ` +
         `sim ${simMs.toFixed(2)} ms | ${(1000 / frameMs).toFixed(0)} fps | ` +
         `max stretch ${((solver.maxStretch() - 1) * 100).toFixed(1)}%`;
