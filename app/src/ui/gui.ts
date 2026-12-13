@@ -12,7 +12,7 @@ export function createSimControls(solver :PBDSolver, dragger: Dragger, tissue: T
         bendStiffness: 0,
         tetherStiffness: 3,
         damping: 4,
-        grabRadius: 6,
+        grabRadius: 8,
         wireframe: false,
         showDistance: true,
         reset: () => solver.reset(),

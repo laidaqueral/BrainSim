@@ -26,6 +26,7 @@ export class PBDSolver {
   private bendLengths: Float32Array
   private grabbed: number[] = []
   private grabStart = new Float32Array(0)
+  private grabWeight = new Float32Array(0)
   private awake: Uint8Array
   private particles = new Uint32Array(0)
   private activeEdges = new Uint32Array(0)
@@ -141,10 +142,13 @@ export class PBDSolver {
     }
   }
 
-  grab(indices: number[]) {
+  // weights below 1 make a grabbed particle follow only part of the mouse movement
+  grab(indices: number[], weights?: number[]) {
     this.release()
     if (this.regionRadius > 0 && indices.length > 0) this.wakeAround(indices)
-    this.grabbed = indices.filter((i) => !this.pinned[i])
+    const keep = indices.map((_, n) => n).filter((n) => !this.pinned[indices[n]])
+    this.grabbed = keep.map((n) => indices[n])
+    this.grabWeight = Float32Array.from(keep, (n) => weights?.[n] ?? 1)
     this.grabStart = new Float32Array(this.grabbed.length * 3)
     this.grabbed.forEach((i, n) => {
       this.invMass[i] = 0
@@ -154,9 +158,10 @@ export class PBDSolver {
 
   moveGrabbed(dx: number, dy: number, dz: number) {
     this.grabbed.forEach((i, n) => {
-      this.pos[3 * i] = this.grabStart[3 * n] + dx
-      this.pos[3 * i + 1] = this.grabStart[3 * n + 1] + dy
-      this.pos[3 * i + 2] = this.grabStart[3 * n + 2] + dz
+      const w = this.grabWeight[n]
+      this.pos[3 * i] = this.grabStart[3 * n] + w * dx
+      this.pos[3 * i + 1] = this.grabStart[3 * n + 1] + w * dy
+      this.pos[3 * i + 2] = this.grabStart[3 * n + 2] + w * dz
     })
   }
 
