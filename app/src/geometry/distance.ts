@@ -1,15 +1,15 @@
 import * as THREE from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
 
-export function createDistanceColours(patch: THREE.Mesh, tumour: THREE.Object3D) {
+export function createDistanceColours(tissue: THREE.Mesh, tumour: THREE.Object3D) {
     const tumourBvhs: MeshBVH[] = [];
     tumour.traverse((o) => { if (o instanceof THREE.Mesh) tumourBvhs.push(new MeshBVH(o.geometry)) })
 
-    const positions = patch.geometry.attributes.position;
+    const positions = tissue.geometry.attributes.position;
     const colours = new THREE.BufferAttribute(new Float32Array(positions.count * 3), 3);
-    patch.geometry.setAttribute('color', colours);
+    tissue.geometry.setAttribute('color', colours);
     
-    const material = patch.material as THREE.MeshStandardMaterial;
+    const material = tissue.material as THREE.MeshStandardMaterial;
     material.vertexColors = true;
     material.color.set(0xffffff);
     material.needsUpdate = true;
@@ -18,12 +18,15 @@ export function createDistanceColours(patch: THREE.Mesh, tumour: THREE.Object3D)
     const closestPoint = new THREE.Vector3();
 
 
-    return function update() {
-        for (let i = 0; i < positions.count; i++) {
+    // everything from 16 mm on is the same green, so the search can stop there
+    return function update(vertices?: ArrayLike<number>) {
+        const count = vertices ? vertices.length : positions.count
+        for (let v = 0; v < count; v++) {
+          const i = vertices ? vertices[v] : v
           queryPoint.fromBufferAttribute(positions, i)
           let distance = Infinity
           for (const bvh of tumourBvhs) {
-            const hit = bvh.closestPointToPoint(queryPoint, { point: closestPoint, distance: Infinity, faceIndex: -1 })
+            const hit = bvh.closestPointToPoint(queryPoint, { point: closestPoint, distance: Infinity, faceIndex: -1 }, 0, 16)
             if (hit && hit.distance < distance) distance = hit.distance
           }
           // Red below 6 mm, yellow at 10 mm, and green from 16 mm onward.

@@ -40,6 +40,8 @@ export class Dragger {
   private down(e: PointerEvent) {
     if (e.button !== 0 || !this.mesh || !this.solver) return
     this.cast(e)
+    // the tissue may have moved since the bounds tree was built; a refit is ~12 ms on the whole brain
+    this.mesh.geometry.boundsTree?.refit()
     const hit = this.raycaster.intersectObject(this.mesh)[0]
     if (!hit) return
 

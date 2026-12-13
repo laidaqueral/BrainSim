@@ -3,13 +3,13 @@ import type { Dragger } from "../sim/drag"
 import type { PBDSolver } from "../sim/pbd"
 import GUI from 'three/addons/libs/lil-gui.module.min.js'
 
-export function createSimControls(solver :PBDSolver, dragger: Dragger, patch: THREE.Mesh, pins: THREE.Points) {
+export function createSimControls(solver :PBDSolver, dragger: Dragger, patch: THREE.Mesh, pins?: THREE.Points) {
     const legend = document.getElementById('distance-legend')!
     const params = {
         // scene: 'cortex patch',
         running: true,
         substeps: 10,
-        edgeStiffness: 4,
+        edgeStiffness: 3.5,
         bendStiffness: 0,
         tetherStiffness: 3,
         damping: 4,
@@ -29,7 +29,7 @@ export function createSimControls(solver :PBDSolver, dragger: Dragger, patch: TH
         solver.damping = params.damping
         dragger.radius = params.grabRadius
         if (patch.material instanceof THREE.MeshStandardMaterial) patch.material.wireframe = params.wireframe
-        pins.visible = params.showPins
+        if (pins) pins.visible = params.showPins
         gui.controllersRecursive().forEach((c) => c.updateDisplay())
     }
 
@@ -46,7 +46,7 @@ export function createSimControls(solver :PBDSolver, dragger: Dragger, patch: TH
     sim.add(params, 'grabRadius', 0, 15, 0.5).name('grab radius (mm)').onChange(applyParams)
     const view = gui.addFolder('view')
     view.add(params, 'wireframe').onChange(applyParams)
-    view.add(params, 'showPins').name('pinned border').onChange(applyParams)
+    if (pins) view.add(params, 'showPins').name('pinned border').onChange(applyParams)
     view.add(params, 'showDistance').name('tumour distance').onChange(() => {
         legend.style.display = params.showDistance ? 'block' : 'none';
         if (!params.showDistance) {
