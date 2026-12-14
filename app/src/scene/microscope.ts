@@ -10,10 +10,7 @@ export function enterMicroscope(tumor: THREE.Object3D, entryPoint: THREE.Object3
     controls.target.copy(tumourMiddle);
 }
 
-export function setZoom(camera : THREE.PerspectiveCamera, baseFOV: number, zoom: number) {
-    const baseFOVRadians = THREE.MathUtils.degToRad(baseFOV / 2);
-    const newFOV = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(baseFOVRadians) / zoom));
-
-    camera.fov = newFOV;
+export function setZoom(camera : THREE.PerspectiveCamera, zoom: number) {
+    camera.zoom = zoom;
     camera.updateProjectionMatrix();
 }

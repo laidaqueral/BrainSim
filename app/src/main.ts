@@ -74,7 +74,6 @@ updateDepth();
 
 let inMicroscope = false;
 let zoom = 1;
-const baseFOV = camera.fov;
 
 renderer.domElement.addEventListener('dblclick', (event) => {
     const point = pick(event, camera, [brain]);
@@ -97,7 +96,7 @@ window.addEventListener('keydown', (event) => {
             helpMicroscope.style.display = 'block';
             eyepiece.style.display = 'block';
             zoom = 1.5;
-            setZoom(camera, baseFOV, zoom);
+            setZoom(camera, zoom);
             zoomText.textContent = 'x1.5';
         }   
     }
@@ -112,7 +111,7 @@ window.addEventListener('keydown', (event) => {
         eyepiece.style.display = 'none';
         controls.enableZoom = true;
         zoom = 1;
-        setZoom(camera, baseFOV, zoom);
+        setZoom(camera, zoom);
         zoomText.textContent = 'x1.0';
     }
 
@@ -129,7 +128,7 @@ renderer.domElement.addEventListener('wheel', (event) => {
     if (!inMicroscope) return;
     event.deltaY < 0 ? zoom *= 1.25 : zoom /= 1.25;
     zoom = THREE.MathUtils.clamp(zoom, 1, 12);
-    setZoom(camera, baseFOV, zoom);
+    setZoom(camera, zoom);
     zoomText.textContent = 'x' + zoom.toFixed(1);
 })
 
